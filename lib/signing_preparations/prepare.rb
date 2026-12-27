@@ -15,7 +15,7 @@ module SigningPreparations
       SigningPreparation.transaction do
         # Serialize competing requests before storing the PDF. The unique index is a second guard.
         key = Digest::SHA256.digest("xelasign:#{@user.account_id}:#{@input.request_id}").unpack1('q>')
-        SigningPreparation.connection.execute("SELECT pg_advisory_xact_lock(#{key})")
+        SigningPreparation.connection.exec_query('SELECT pg_advisory_xact_lock($1::bigint)::text', 'Lock', [key])
         record = SigningPreparation.find_by(account_id: @user.account_id, request_id: @input.request_id)
         if record
           raise Conflict unless record.user_id == @user.id && record.payload_digest == @input.digest
