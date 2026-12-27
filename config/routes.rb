@@ -24,6 +24,9 @@ Rails.application.routes.draw do
   end
 
   namespace :api, defaults: { format: :json } do
+    resources :preparations, only: %i[create show], format: false do
+      get :evidence, on: :member
+    end
     resource :user, only: %i[show]
     resources :submitters, only: %i[index show update]
     resources :submissions, only: %i[index show create update destroy] do

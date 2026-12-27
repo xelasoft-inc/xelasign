@@ -10,6 +10,7 @@ require 'action_mailer/railtie'
 require 'active_job/railtie'
 require 'rails/health_controller'
 
+require_relative '../lib/preparation_gate'
 require_relative '../lib/api_path_consider_json_middleware'
 require_relative '../lib/normalize_client_ip_middleware'
 
@@ -21,7 +22,7 @@ module DocuSeal
 
     config.active_support.message_serializer = :json
 
-    config.autoload_lib(ignore: %w[assets tasks puma])
+    config.autoload_lib(ignore: %w[assets tasks puma preparation_gate.rb])
 
     config.active_storage.routes_prefix = ''
 
@@ -64,6 +65,7 @@ module DocuSeal
 
     config.action_view.frozen_string_literal = true
 
+    config.middleware.insert_before 0, PreparationGate
     config.middleware.insert_before ActionDispatch::Static, Rack::Deflater
     config.middleware.insert_before ActionDispatch::Static, NormalizeClientIpMiddleware
     config.middleware.insert_before ActionDispatch::Static, ApiPathConsiderJsonMiddleware

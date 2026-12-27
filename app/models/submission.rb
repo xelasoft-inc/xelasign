@@ -121,6 +121,10 @@ class Submission < ApplicationRecord
     preserved: 'preserved'
   }, scope: false, prefix: true
 
+  def karrel_prepared?
+    preferences['karrel_prepared'] == true
+  end
+
   def expired?
     expire_at && expire_at <= Time.current
   end

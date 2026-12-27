@@ -18,6 +18,8 @@ class SubmitFormDelegateController < ApplicationController
                                                                                                 request,
                                                                                                 with_order: true)
 
+    return head :forbidden if @submitter.submission.karrel_prepared?
+
     @submitter.account.account_configs.find_by!(key: AccountConfig::ALLOW_TO_DELEGATE_KEY, value: true)
 
     email = Submissions.normalize_email(params[:email])

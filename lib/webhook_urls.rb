@@ -50,7 +50,11 @@ module WebhookUrls
 
     id_key = EVENT_TYPE_ID_KEYS.fetch(event_type.split('.').first)
 
-    Array.wrap(records).group_by(&:account_id).each do |account_id, account_records|
+    records = Array.wrap(records).reject do |record|
+      (record.is_a?(Submission) && record.karrel_prepared?) ||
+        (record.is_a?(Submitter) && record.submission.karrel_prepared?)
+    end
+    records.group_by(&:account_id).each do |account_id, account_records|
       webhook_urls = for_account_id(account_id, event_type)
 
       account_records.each do |record|

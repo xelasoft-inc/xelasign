@@ -34,7 +34,7 @@ class ProcessSubmitterCompletionJob
 
       Submissions::EnsureAuditGenerated.call(submission)
 
-      enqueue_completed_emails(submitter)
+      enqueue_completed_emails(submitter) unless submission.karrel_prepared?
     end
 
     create_completed_documents!(submitter)
@@ -46,7 +46,7 @@ class ProcessSubmitterCompletionJob
       enqueue_next_submitter_viewer_notification(submission, next_submitters) unless is_last
     end
 
-    enqueue_completed_webhooks(submitter, is_last:)
+    enqueue_completed_webhooks(submitter, is_last:) unless submission.karrel_prepared?
   end
 
   def create_completed_submitter!(submitter)
