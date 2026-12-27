@@ -32,7 +32,8 @@ module SigningPreparations
     end
 
     def validate_saved!(template)
-      raise Invalid if template.variables_schema.present? || template.template_sharings.exists?
+      raise Invalid if template.variables_schema.present? || template.template_sharings.exists? ||
+                       template.template_accesses.exists?
       raise Invalid unless template.submitters.pluck('name') == @input.roles
       raise Invalid unless template.submitters.all? { |s| (s.keys - %w[name uuid]).empty? }
       raise Invalid if template.preferences.except('documents_copy_email_enabled',

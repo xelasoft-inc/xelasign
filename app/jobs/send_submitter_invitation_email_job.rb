@@ -6,6 +6,7 @@ class SendSubmitterInvitationEmailJob
   def perform(params = {})
     submitter = Submitter.find(params['submitter_id'])
 
+    return if submitter.submission.karrel_prepared?
     return if submitter.completed_at?
     return if submitter.declined_at?
     return if submitter.submission.archived_at?

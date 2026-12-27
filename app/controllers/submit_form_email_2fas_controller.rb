@@ -54,6 +54,7 @@ class SubmitFormEmail2fasController < ApplicationController
 
   def load_submitter
     @submitter = Submitter.find_by!(slug: params[:submitter_slug])
+    head :forbidden if @submitter.submission.karrel_prepared?
   end
 
   def lang

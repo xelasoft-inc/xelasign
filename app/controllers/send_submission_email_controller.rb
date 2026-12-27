@@ -25,6 +25,8 @@ class SendSubmissionEmailController < ApplicationController
       @submitter = Submitter.find_by!(slug: params[:submitter_slug])
     end
 
+    return head :forbidden if @submitter&.submission&.karrel_prepared?
+
     if @submitter && completed_submitter?(@submitter)
       RateLimit.call("send-email-#{@submitter.id}", limit: 2, ttl: 5.minutes)
 
