@@ -1,14 +1,19 @@
-import '@hotwired/turbo'
-import { encodeMethodIntoRequestBody } from '@hotwired/turbo-rails/app/javascript/turbo/fetch_requests'
-
-import { createApp, reactive } from 'vue'
-import TemplateBuilder from './template_builder/builder'
-import ImportList from './template_builder/import_list'
+import '@hotwired/turbo-rails'
+import './native'
 
 import ToggleVisible from './elements/toggle_visible'
 import ToggleCookies from './elements/toggle_cookies'
 import DisableHidden from './elements/disable_hidden'
 import TurboModal from './elements/turbo_modal'
+import NativeAction from './elements/native_action'
+import NativeMenu from './elements/native_menu'
+import NativeSearch from './elements/native_search'
+import NativeModal from './elements/native_modal'
+import NativeEvent from './elements/native_event'
+import NativeUpload from './elements/native_upload'
+import FormPrompt from './elements/form_prompt'
+import InfiniteScroll from './elements/infinite_scroll'
+import ModalButton from './elements/modal_button'
 import FileDropzone from './elements/file_dropzone'
 import MenuActive from './elements/menu_active'
 import ClipboardCopy from './elements/clipboard_copy'
@@ -17,14 +22,15 @@ import DownloadButton from './elements/download_button'
 import SetOriginUrl from './elements/set_origin_url'
 import SetTimezone from './elements/set_timezone'
 import AutoresizeTextarea from './elements/autoresize_textarea'
-import SubmittersAutocomplete from './elements/submitter_autocomplete'
-import FolderAutocomplete from './elements/folder_autocomplete'
-import SignatureForm from './elements/signature_form'
 import SubmitForm from './elements/submit_form'
+import ConvertUpload from './elements/convert_upload'
 import PromptPassword from './elements/prompt_password'
 import EmailsTextarea from './elements/emails_textarea'
 import ToggleSubmit from './elements/toggle_submit'
 import ToggleOnSubmit from './elements/toggle_on_submit'
+import ToggleOnChecked from './elements/toggle_on_checked'
+import ToggleSendTitle from './elements/toggle_send_title'
+import AppendTemplate from './elements/append_template'
 import CheckOnClick from './elements/check_on_click'
 import PasswordInput from './elements/password_input'
 import SearchInput from './elements/search_input'
@@ -34,30 +40,26 @@ import CheckboxGroup from './elements/checkbox_group'
 import MaskedInput from './elements/masked_input'
 import SetDateButton from './elements/set_date_button'
 import IndeterminateCheckbox from './elements/indeterminate_checkbox'
-import AppTour from './elements/app_tour'
 import AppTourStart from './elements/app_tour_start'
-import DashboardDropzone from './elements/dashboard_dropzone'
 import RequiredCheckboxGroup from './elements/required_checkbox_group'
 import PageContainer from './elements/page_container'
-import EmailEditor from './elements/email_editor'
-import MarkdownEditor from './elements/markdown_editor'
 import MountOnClick from './elements/mount_on_click'
 import RemoveOnEvent from './elements/remove_on_event'
 import ScrollTo from './elements/scroll_to'
 import SetValue from './elements/set_value'
 import ReviewForm from './elements/review_form'
 import ShowOnValue from './elements/show_on_value'
-import CustomValidation from './elements/custom_validation'
 import ToggleClasses from './elements/toggle_classes'
 import AutosizeField from './elements/autosize_field'
 import GoogleDriveFilePicker from './elements/google_drive_file_picker'
 import OpenModal from './elements/open_modal'
 import BarChart from './elements/bar_chart'
-import FieldCondition from './elements/field_condition'
-
-import * as TurboInstantClick from './lib/turbo_instant_click'
-
-TurboInstantClick.start()
+import ConfirmUpload from './elements/confirm_upload'
+import ScrollFade from './elements/scroll_fade'
+import OpenModalMobile from './elements/open_modal_mobile'
+import HistoryBack from './elements/history_back'
+import DatePlaceholder from './elements/date_placeholder'
+import FlashMessage from './elements/flash_message'
 
 document.addEventListener('turbo:before-cache', () => {
   window.flash?.remove()
@@ -69,10 +71,18 @@ document.addEventListener('keyup', (e) => {
   }
 })
 
-document.addEventListener('turbo:before-fetch-request', encodeMethodIntoRequestBody)
-document.addEventListener('turbo:before-fetch-request', (event) => {
-  event.detail.fetchOptions.headers['X-Turbo'] = 'true'
+document.addEventListener('turbo:morph', () => {
+  if (document.activeElement?.closest('.dropdown')) {
+    document.activeElement.blur()
+  }
 })
+
+document.addEventListener('turbo:before-fetch-response', (event) => {
+  if (event.detail.fetchResponse.header('content-disposition')?.includes('attachment')) {
+    event.preventDefault()
+  }
+})
+
 document.addEventListener('turbo:submit-end', async (event) => {
   const resp = event.detail?.formSubmission?.result?.fetchResponse?.response
 
@@ -80,11 +90,23 @@ document.addEventListener('turbo:submit-end', async (event) => {
     return
   }
 
+  const filename = decodeURIComponent(resp.headers.get('content-disposition').split('"')[1])
+  const download = window.webkit?.messageHandlers?.download
+
+  if (download) {
+    const reader = new FileReader()
+
+    reader.onload = () => download.postMessage({ name: filename, data: reader.result.split(',')[1] })
+    reader.readAsDataURL(await resp.blob())
+
+    return
+  }
+
   const url = URL.createObjectURL(await resp.blob())
   const link = document.createElement('a')
 
   link.href = url
-  link.setAttribute('download', decodeURIComponent(resp.headers.get('content-disposition').split('"')[1]))
+  link.setAttribute('download', filename)
 
   document.body.appendChild(link)
 
@@ -100,6 +122,15 @@ const safeRegisterElement = (name, element, options = {}) => !window.customEleme
 safeRegisterElement('toggle-visible', ToggleVisible)
 safeRegisterElement('disable-hidden', DisableHidden)
 safeRegisterElement('turbo-modal', TurboModal)
+safeRegisterElement('native-action', NativeAction)
+safeRegisterElement('native-menu', NativeMenu)
+safeRegisterElement('native-search', NativeSearch)
+safeRegisterElement('native-modal', NativeModal)
+safeRegisterElement('native-event', NativeEvent)
+safeRegisterElement('native-upload', NativeUpload)
+safeRegisterElement('form-prompt', FormPrompt)
+safeRegisterElement('infinite-scroll', InfiniteScroll)
+safeRegisterElement('modal-button', ModalButton)
 safeRegisterElement('file-dropzone', FileDropzone)
 safeRegisterElement('menu-active', MenuActive)
 safeRegisterElement('clipboard-copy', ClipboardCopy)
@@ -108,15 +139,16 @@ safeRegisterElement('download-button', DownloadButton)
 safeRegisterElement('set-origin-url', SetOriginUrl)
 safeRegisterElement('set-timezone', SetTimezone)
 safeRegisterElement('autoresize-textarea', AutoresizeTextarea)
-safeRegisterElement('submitters-autocomplete', SubmittersAutocomplete)
-safeRegisterElement('folder-autocomplete', FolderAutocomplete)
-safeRegisterElement('signature-form', SignatureForm)
 safeRegisterElement('submit-form', SubmitForm)
+safeRegisterElement('convert-upload', ConvertUpload)
 safeRegisterElement('prompt-password', PromptPassword)
 safeRegisterElement('emails-textarea', EmailsTextarea)
 safeRegisterElement('toggle-cookies', ToggleCookies)
 safeRegisterElement('toggle-submit', ToggleSubmit)
 safeRegisterElement('toggle-on-submit', ToggleOnSubmit)
+safeRegisterElement('toggle-on-checked', ToggleOnChecked)
+safeRegisterElement('toggle-send-title', ToggleSendTitle)
+safeRegisterElement('append-template', AppendTemplate)
 safeRegisterElement('password-input', PasswordInput)
 safeRegisterElement('search-input', SearchInput)
 safeRegisterElement('toggle-attribute', ToggleAttribute)
@@ -125,102 +157,66 @@ safeRegisterElement('checkbox-group', CheckboxGroup)
 safeRegisterElement('masked-input', MaskedInput)
 safeRegisterElement('set-date-button', SetDateButton)
 safeRegisterElement('indeterminate-checkbox', IndeterminateCheckbox)
-safeRegisterElement('app-tour', AppTour)
 safeRegisterElement('app-tour-start', AppTourStart)
-safeRegisterElement('dashboard-dropzone', DashboardDropzone)
 safeRegisterElement('check-on-click', CheckOnClick)
 safeRegisterElement('required-checkbox-group', RequiredCheckboxGroup)
 safeRegisterElement('page-container', PageContainer)
-safeRegisterElement('email-editor', EmailEditor)
-safeRegisterElement('markdown-editor', MarkdownEditor)
 safeRegisterElement('mount-on-click', MountOnClick)
 safeRegisterElement('remove-on-event', RemoveOnEvent)
 safeRegisterElement('scroll-to', ScrollTo)
 safeRegisterElement('set-value', SetValue)
 safeRegisterElement('review-form', ReviewForm)
 safeRegisterElement('show-on-value', ShowOnValue)
-safeRegisterElement('custom-validation', CustomValidation)
 safeRegisterElement('toggle-classes', ToggleClasses)
 safeRegisterElement('autosize-field', AutosizeField)
 safeRegisterElement('google-drive-file-picker', GoogleDriveFilePicker)
 safeRegisterElement('open-modal', OpenModal)
 safeRegisterElement('bar-chart', BarChart)
-safeRegisterElement('field-condition', FieldCondition)
+safeRegisterElement('confirm-upload', ConfirmUpload)
+safeRegisterElement('scroll-fade', ScrollFade)
+safeRegisterElement('open-modal-mobile', OpenModalMobile)
+safeRegisterElement('history-back', HistoryBack)
+safeRegisterElement('date-placeholder', DatePlaceholder)
+safeRegisterElement('flash-message', FlashMessage)
 
-safeRegisterElement('template-builder', class extends HTMLElement {
-  connectedCallback () {
-    document.addEventListener('turbo:submit-end', this.onSubmit)
+const loadChunks = () => {
+  if (!document.querySelector('meta[name="load-chunks"]')) return
 
-    this.appElem = document.createElement('div')
+  document.removeEventListener('turbo:load', loadChunks)
 
-    this.appElem.classList.add('md:h-screen')
+  Promise.all([
+    import(/* webpackChunkName: "elements" */ './elements/app_tour'),
+    import(/* webpackChunkName: "elements" */ './elements/dashboard_dropzone'),
+    import(/* webpackChunkName: "elements" */ './elements/email_editor'),
+    import(/* webpackChunkName: "elements" */ './elements/markdown_editor'),
+    import(/* webpackChunkName: "elements" */ './elements/html_editor'),
+    import(/* webpackChunkName: "elements" */ './elements/submission_search'),
+    import(/* webpackChunkName: "elements" */ './elements/field_condition'),
+    import(/* webpackChunkName: "elements" */ './elements/signature_form'),
+    import(/* webpackChunkName: "elements" */ './elements/submitter_autocomplete'),
+    import(/* webpackChunkName: "elements" */ './elements/folder_autocomplete')
+  ]).then(([appTour, dashboardDropzone, emailEditor, markdownEditor, htmlEditor, submissionSearch, fieldCondition, signatureForm, submittersAutocomplete, folderAutocomplete]) => {
+    safeRegisterElement('app-tour', appTour.default)
+    safeRegisterElement('dashboard-dropzone', dashboardDropzone.default)
+    safeRegisterElement('email-editor', emailEditor.default)
+    safeRegisterElement('markdown-editor', markdownEditor.default)
+    safeRegisterElement('html-editor', htmlEditor.default)
+    safeRegisterElement('submission-search', submissionSearch.default)
+    safeRegisterElement('field-condition', fieldCondition.default)
+    safeRegisterElement('signature-form', signatureForm.default)
+    safeRegisterElement('submitters-autocomplete', submittersAutocomplete.default)
+    safeRegisterElement('folder-autocomplete', folderAutocomplete.default)
+  })
 
-    this.app = createApp(TemplateBuilder, {
-      template: reactive(JSON.parse(this.dataset.template)),
-      customFields: reactive(JSON.parse(this.dataset.customFields || '[]')),
-      backgroundColor: '#FAFAFE',
-      locale: this.dataset.locale,
-      withPhone: this.dataset.withPhone === 'true',
-      withVerification: ['true', 'false'].includes(this.dataset.withVerification) ? this.dataset.withVerification === 'true' : null,
-      withKba: ['true', 'false'].includes(this.dataset.withKba) ? this.dataset.withKba === 'true' : null,
-      withLogo: this.dataset.withLogo !== 'false',
-      withFieldsDetection: this.dataset.withFieldsDetection === 'true',
-      editable: this.dataset.editable !== 'false',
-      authenticityToken: document.querySelector('meta[name="csrf-token"]')?.content,
-      withCustomFields: true,
-      withPayment: this.dataset.withPayment === 'true',
-      isPaymentConnected: this.dataset.isPaymentConnected === 'true',
-      withFormula: this.dataset.withFormula === 'true',
-      withSendButton: this.dataset.withSendButton !== 'false',
-      withSignYourselfButton: this.dataset.withSignYourselfButton !== 'false',
-      withConditions: this.dataset.withConditions === 'true',
-      withGoogleDrive: this.dataset.withGoogleDrive === 'true',
-      withReplaceAndCloneUpload: true,
-      withDownload: true,
-      currencies: (this.dataset.currencies || '').split(',').filter(Boolean),
-      acceptFileTypes: this.dataset.acceptFileTypes,
-      showTourStartForm: this.dataset.showTourStartForm === 'true'
-    })
+  Promise.all([
+    import(/* webpackChunkName: "builder" */ './elements/template_builder'),
+    import(/* webpackChunkName: "builder" */ './elements/import_list')
+  ]).then(([templateBuilder, importList]) => {
+    safeRegisterElement('template-builder', templateBuilder.default)
+    safeRegisterElement('import-list', importList.default)
+  })
+}
 
-    this.component = this.app.mount(this.appElem)
+document.addEventListener('turbo:load', loadChunks)
 
-    this.appendChild(this.appElem)
-  }
-
-  onSubmit = (e) => {
-    if (e.detail.success && e.detail?.formSubmission?.formElement?.id === 'submitters_form') {
-      e.detail.fetchResponse.response.json().then((data) => {
-        this.component.template.submitters = data.submitters
-      })
-    }
-  }
-
-  disconnectedCallback () {
-    document.removeEventListener('turbo:submit-end', this.onSubmit)
-
-    this.app?.unmount()
-    this.appElem?.remove()
-  }
-})
-
-safeRegisterElement('import-list', class extends HTMLElement {
-  connectedCallback () {
-    this.appElem = document.createElement('div')
-
-    this.app = createApp(ImportList, {
-      template: JSON.parse(this.dataset.template),
-      multitenant: this.dataset.multitenant === 'true',
-      authenticityToken: document.querySelector('meta[name="csrf-token"]')?.content,
-      i18n: JSON.parse(this.dataset.i18n || '{}')
-    })
-
-    this.app.mount(this.appElem)
-
-    this.appendChild(this.appElem)
-  }
-
-  disconnectedCallback () {
-    this.app?.unmount()
-    this.appElem?.remove()
-  }
-})
+loadChunks()

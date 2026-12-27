@@ -9,7 +9,64 @@
       @mousedown.stop
       @pointerdown.stop
     >
+      <label
+        v-if="requiredFields.length"
+        class="field-settings-required w-full px-2 py-1 rounded-md hover:bg-neutral-100 flex items-center space-x-2 text-sm cursor-pointer"
+        @click.stop
+      >
+        <input
+          :checked="isAllRequired"
+          :indeterminate="isMixedRequired"
+          type="checkbox"
+          class="toggle toggle-xs"
+          :disabled="!editable"
+          @change="handleToggleRequired($event.target.checked)"
+          @click.stop
+        >
+        <span>{{ t('required') }}</span>
+      </label>
+      <label
+        v-if="readOnlyFields.length"
+        class="field-settings-read-only w-full px-2 py-1 rounded-md hover:bg-neutral-100 flex items-center space-x-2 text-sm cursor-pointer"
+        @click.stop
+      >
+        <input
+          :checked="isAllReadOnly"
+          :indeterminate="isMixedReadOnly"
+          type="checkbox"
+          class="toggle toggle-xs"
+          :disabled="!editable"
+          @change="handleToggleReadOnly($event.target.checked)"
+          @click.stop
+        >
+        <span>{{ t('read_only') }}</span>
+      </label>
+      <hr
+        v-if="requiredFields.length || readOnlyFields.length"
+        class="my-1 border-neutral-200"
+      >
+      <button
+        v-if="showFont"
+        class="w-full px-2 py-1 rounded-md hover:bg-neutral-100 flex items-center space-x-2 text-sm"
+        @click.stop="openFontModal"
+      >
+        <IconTypography class="w-4 h-4" />
+        <span>{{ t('font') }}</span>
+      </button>
+      <button
+        v-if="showCondition"
+        class="w-full px-2 py-1 rounded-md hover:bg-neutral-100 flex items-center space-x-2 text-sm"
+        @click.stop="openConditionModal"
+      >
+        <IconRouteAltLeft class="w-4 h-4" />
+        <span>{{ t('condition') }}</span>
+      </button>
+      <hr
+        v-if="showFont || showCondition"
+        class="my-1 border-neutral-200"
+      >
       <ContextSubmenu
+        v-if="withAlign"
         :icon="IconLayoutAlignMiddle"
         :label="t('align')"
       >
@@ -43,6 +100,7 @@
         </button>
       </ContextSubmenu>
       <ContextSubmenu
+        v-if="withResize"
         :icon="IconAspectRatio"
         :label="t('resize')"
       >
@@ -62,27 +120,11 @@
         </button>
       </ContextSubmenu>
       <hr
-        v-if="showFont || showCondition"
+        v-if="withAlign || withResize"
         class="my-1 border-neutral-200"
       >
       <button
-        v-if="showFont"
-        class="w-full px-2 py-1 rounded-md hover:bg-neutral-100 flex items-center space-x-2 text-sm"
-        @click.stop="openFontModal"
-      >
-        <IconTypography class="w-4 h-4" />
-        <span>{{ t('font') }}</span>
-      </button>
-      <button
-        v-if="showCondition"
-        class="w-full px-2 py-1 rounded-md hover:bg-neutral-100 flex items-center space-x-2 text-sm"
-        @click.stop="openConditionModal"
-      >
-        <IconRouteAltLeft class="w-4 h-4" />
-        <span>{{ t('condition') }}</span>
-      </button>
-      <hr class="my-1 border-neutral-200">
-      <button
+        v-if="withCopy"
         class="w-full px-2 py-1 rounded-md hover:bg-neutral-100 flex items-center justify-between text-sm"
         @click.stop="$emit('copy')"
       >
@@ -133,8 +175,7 @@
 
 <script>
 import { IconCopy, IconTrashX, IconTypography, IconRouteAltLeft, IconLayoutAlignLeft, IconLayoutAlignRight, IconLayoutAlignTop, IconLayoutAlignBottom, IconLayoutAlignMiddle, IconAspectRatio, IconArrowsHorizontal, IconArrowsVertical } from '@tabler/icons-vue'
-import FontModal from './font_modal'
-import ConditionsModal from './conditions_modal'
+import { defineAsyncComponent } from 'vue'
 import ContextSubmenu from './field_context_submenu'
 import Field from './field'
 import FieldType from './field_type'
@@ -150,13 +191,13 @@ export default {
     IconLayoutAlignRight,
     IconLayoutAlignTop,
     IconLayoutAlignBottom,
-    FontModal,
+    FontModal: defineAsyncComponent(() => import(/* webpackChunkName: "builder-components" */ './font_modal')),
     IconArrowsHorizontal,
     IconArrowsVertical,
-    ConditionsModal,
+    ConditionsModal: defineAsyncComponent(() => import(/* webpackChunkName: "builder-components" */ './conditions_modal')),
     ContextSubmenu
   },
-  inject: ['t', 'save', 'selectedAreasRef', 'getFieldTypeIndex'],
+  inject: ['t', 'save', 'selectedAreasRef', 'getFieldTypeIndex', 'withConditions', 'nativePlatform'],
   props: {
     contextMenu: {
       type: Object,
@@ -173,6 +214,18 @@ export default {
     withCondition: {
       type: Boolean,
       default: true
+    },
+    withAlign: {
+      type: Boolean,
+      default: true
+    },
+    withResize: {
+      type: Boolean,
+      default: true
+    },
+    withCopy: {
+      type: Boolean,
+      default: true
     }
   },
   emits: ['copy', 'delete', 'close'],
@@ -185,12 +238,30 @@ export default {
   },
   computed: {
     modalContainerEl () {
-      return this.$el.getRootNode().querySelector('#xelasign_modal_container')
+      return this.$el.getRootNode().querySelector('#docuseal_modal_container')
     },
     selectedFields () {
       return this.selectedAreasRef.value.map((area) => {
         return this.template.fields.find((f) => f.areas?.includes(area))
       }).filter(Boolean)
+    },
+    requiredFields () {
+      return this.selectedFields.filter((f) => !['phone', 'stamp', 'verification', 'strikethrough', 'heading'].includes(f.type))
+    },
+    readOnlyFields () {
+      return this.selectedFields.filter((f) => ['text', 'number', 'radio', 'multiple', 'select'].includes(f.type))
+    },
+    isAllRequired () {
+      return this.requiredFields.every((f) => f.required)
+    },
+    isMixedRequired () {
+      return !this.isAllRequired && this.requiredFields.some((f) => f.required)
+    },
+    isAllReadOnly () {
+      return this.readOnlyFields.every((f) => f.readonly)
+    },
+    isMixedReadOnly () {
+      return !this.isAllReadOnly && this.readOnlyFields.some((f) => f.readonly)
     },
     isMac () {
       return (navigator.userAgentData?.platform || navigator.platform)?.toLowerCase()?.includes('mac')
@@ -205,7 +276,7 @@ export default {
       return true
     },
     showCondition () {
-      return this.withCondition
+      return this.withCondition && (this.withConditions || !this.nativePlatform)
     },
     fieldNames: FieldType.computed.fieldNames,
     fieldLabels: FieldType.computed.fieldLabels
@@ -233,6 +304,16 @@ export default {
           this.contextMenu.y = this.contextMenu.y - overflow - 4
         }
       }
+    },
+    handleToggleRequired (value) {
+      this.requiredFields.forEach((field) => { field.required = value })
+
+      this.save()
+    },
+    handleToggleReadOnly (value) {
+      this.readOnlyFields.forEach((field) => { field.readonly = value })
+
+      this.save()
     },
     onKeyDown (event) {
       if (event.key === 'Escape') {
@@ -327,7 +408,9 @@ export default {
     },
     handleSaveMultiSelectFontModal () {
       this.selectedFields.forEach((field) => {
-        field.preferences = { ...field.preferences, ...this.multiSelectField.preferences }
+        const { font_type, font_size, color, align, valign, font, ...preferences } = field.preferences || {}
+
+        field.preferences = { ...preferences, ...this.multiSelectField.preferences }
       })
 
       this.save()
@@ -336,7 +419,7 @@ export default {
     },
     handleSaveMultiSelectConditionsModal () {
       this.selectedFields.forEach((field) => {
-        field.conditions = JSON.parse(JSON.stringify(this.multiSelectField.conditions))
+        field.conditions = JSON.parse(JSON.stringify(this.multiSelectField.conditions || []))
       })
 
       this.save()

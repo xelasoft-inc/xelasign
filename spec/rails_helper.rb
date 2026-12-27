@@ -9,10 +9,9 @@ require 'rspec/rails'
 require 'capybara/cuprite'
 require 'capybara/rspec'
 require 'webmock/rspec'
-require 'sidekiq/testing'
 require 'signing_form_helper'
 
-Sidekiq::Testing.fake!
+Sidekiq.testing!(:fake)
 
 WebMock.disable_net_connect!(allow_localhost: true)
 
@@ -21,12 +20,14 @@ require 'simplecov' if ENV['COVERAGE']
 Capybara.server = :puma, { Silent: true }
 Capybara.disable_animation = true
 
+blink_settings = 'primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'
+
 Capybara.register_driver(:headless_cuprite) do |app|
   Capybara::Cuprite::Driver.new(app, window_size: [1200, 800],
                                      process_timeout: 20,
                                      timeout: 20,
                                      js_errors: true,
-                                     browser_options: { 'no-sandbox' => nil })
+                                     browser_options: { 'no-sandbox' => nil, 'blink-settings' => blink_settings })
 end
 
 Capybara.register_driver(:headful_cuprite) do |app|
@@ -35,7 +36,7 @@ Capybara.register_driver(:headful_cuprite) do |app|
                                      process_timeout: 20,
                                      timeout: 20,
                                      js_errors: true,
-                                     browser_options: { 'no-sandbox' => nil })
+                                     browser_options: { 'no-sandbox' => nil, 'blink-settings' => blink_settings })
 end
 
 Rails.root.glob('spec/support/**/*.rb').each { |f| require f }
@@ -66,14 +67,15 @@ RSpec.configure do |config|
 
   config.before do
     Sidekiq::Worker.clear_all
+    Faker::UniqueGenerator.clear
   end
 
   config.before do |example|
-    Sidekiq::Testing.inline! if example.metadata[:sidekiq] == :inline
+    Sidekiq.testing!(:inline) if example.metadata[:sidekiq] == :inline
   end
 
   config.after do |example|
-    Sidekiq::Testing.fake! if example.metadata[:sidekiq] == :inline
+    Sidekiq.testing!(:fake) if example.metadata[:sidekiq] == :inline
   end
 
   config.before(multitenant: true) do

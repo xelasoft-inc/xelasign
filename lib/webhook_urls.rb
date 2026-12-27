@@ -11,7 +11,8 @@ module WebhookUrls
     'submission.expired' => SendSubmissionExpiredWebhookRequestJob,
     'submission.archived' => SendSubmissionArchivedWebhookRequestJob,
     'template.created' => SendTemplateCreatedWebhookRequestJob,
-    'template.updated' => SendTemplateUpdatedWebhookRequestJob
+    'template.updated' => SendTemplateUpdatedWebhookRequestJob,
+    'template.archived' => SendTemplateArchivedWebhookRequestJob
   }.freeze
 
   EVENT_TYPE_ID_KEYS = {
@@ -53,7 +54,7 @@ module WebhookUrls
       webhook_urls = for_account_id(account_id, event_type)
 
       account_records.each do |record|
-        event_uuid = SecureRandom.uuid
+        event_uuid = SecureRandom.uuid_v7
 
         webhook_urls.each do |webhook_url|
           next unless webhook_url.events.include?(event_type)

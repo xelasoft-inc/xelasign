@@ -3,8 +3,8 @@
 class UsersController < ApplicationController
   load_and_authorize_resource :user, only: %i[index edit update destroy]
 
-  before_action :build_user, only: %i[new create]
-  authorize_resource :user, only: %i[new create]
+  before_action :build_user, only: :create
+  authorize_resource :user, only: :create
 
   def index
     @users =
@@ -16,12 +16,32 @@ class UsersController < ApplicationController
         @users.active.where.not(role: 'integration')
       end
 
-    @pagy, @users = pagy(@users.preload(account: :account_accesses).where(account: current_account).order(id: :desc))
+    @users = @users.preload(account: :account_accesses).where(account: current_account).order(id: :desc)
+
+    respond_to do |format|
+      format.html do
+        @pagy, @users = pagy(@users, limit: turbo_native_app? ? 1_000 : Pagy::OPTIONS[:limit])
+      end
+
+      if current_ability.can?(:manage, current_account)
+        format.csv do
+          send_data Users.generate_csv(@users), filename: "users-#{Time.current.iso8601}.csv", type: 'text/csv'
+        end
+      end
+    end
   end
 
-  def new; end
+  def new
+    @user = current_account.users.new
 
-  def edit; end
+    authorize!(:create, @user)
+
+    render layout: turbo_native_app? ? 'plain' : true
+  end
+
+  def edit
+    render layout: turbo_native_app? ? 'plain' : true
+  end
 
   def create
     existing_user = User.accessible_by(current_ability).find_by(email: @user.email)
@@ -56,13 +76,16 @@ class UsersController < ApplicationController
 
     attrs = user_params.compact_blank
     attrs = attrs.merge(user_params.slice(:archived_at)) if current_ability.can?(:create, @user)
+    attrs = attrs.slice(:archived_at) if @user.role == 'integration'
 
-    if params.dig(:user, :account_id).present?
+    if params.dig(:user, :account_id).present? && @user.role != 'integration'
       account = Account.accessible_by(current_ability).find(params.dig(:user, :account_id))
 
       authorize!(:manage, account)
 
       @user.account = account
+
+      authorize!(:create, @user)
     end
 
     if @user.update(attrs.except(*(current_user == @user ? %i[password otp_required_for_login role] : %i[password])))

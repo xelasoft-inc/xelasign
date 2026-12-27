@@ -1,0 +1,9 @@
+<% revision = ENV['XELASIGN_SOURCE_REVISION'].to_s %>
+<div class="operator-source text-center text-sm py-2 print:hidden">
+  XelaSign by Xelasoft · Powered by <a class="link" href="https://www.docuseal.com" rel="noreferrer">DocuSeal</a>
+  <% if revision.match?(/\A[0-9a-f]{40}\z/) %>
+    · <a class="link" href="https://github.com/xelasoft-inc/xelasign/tree/<%= revision %>" rel="noreferrer">Source for this version</a>
+    · <a class="link" href="https://github.com/xelasoft-inc/xelasign/blob/<%= revision %>/LICENSE" rel="noreferrer">AGPLv3</a>
+    · <a class="link" href="https://github.com/xelasoft-inc/xelasign/blob/<%= revision %>/LICENSE_ADDITIONAL_TERMS" rel="noreferrer">Attribution terms</a>
+  <% end %>
+</div>

@@ -35,16 +35,12 @@ function loadTiptap () {
   }))
 }
 
-class LinkTooltip {
-  constructor (container, editor) {
+export class LinkTooltip {
+  constructor (container, editor, templateEl) {
     this.container = container
     this.editor = editor
 
-    const template = document.createElement('template')
-
-    template.innerHTML = container.dataset.linkTooltipHtml
-
-    this.tooltip = template.content.firstElementChild
+    this.tooltip = templateEl.content.firstElementChild.cloneNode(true)
 
     this.input = this.tooltip.querySelector('input')
     this.saveButton = this.tooltip.querySelector('[data-role="link-save"]')
@@ -140,11 +136,14 @@ export default actionable(targetable(class extends HTMLElement {
     'boldButton',
     'italicButton',
     'underlineButton',
-    'linkButton'
+    'linkButton',
+    'linkTooltipTemplate'
   ]
 
   async connectedCallback () {
     if (!this.textarea || !this.editorElement) return
+
+    this.id = `markdown-editor-${Math.random().toString(32).split('.')[1]}`
 
     this.textarea.style.display = 'none'
     this.adjustShortcutsForPlatform()
@@ -153,7 +152,7 @@ export default actionable(targetable(class extends HTMLElement {
 
     const buildDecorations = (doc) => {
       const decorations = []
-      const regex = /\{\{?[a-zA-Z0-9_.-]+\}\}?/g
+      const regex = /\{\{?[^{}\n]+\}\}?/g
 
       doc.descendants((node, pos) => {
         if (!node.isText) return
@@ -256,7 +255,7 @@ export default actionable(targetable(class extends HTMLElement {
       }
     })
 
-    this.linkTooltip = new LinkTooltip(this, this.editor)
+    this.linkTooltip = new LinkTooltip(this, this.editor, this.linkTooltipTemplate)
   }
 
   adjustShortcutsForPlatform () {
@@ -376,7 +375,7 @@ export default actionable(targetable(class extends HTMLElement {
   }
 
   disconnectedCallback () {
-    this.linkTooltip.hide()
+    this.linkTooltip?.hide()
 
     if (this.editor) {
       this.editor.destroy()

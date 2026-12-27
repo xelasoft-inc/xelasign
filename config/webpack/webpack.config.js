@@ -14,7 +14,7 @@ const configs = generateWebpackConfig({
     concatenateModules: !process.env.BUNDLE_ANALYZE,
     splitChunks: {
       chunks (chunk) {
-        return chunk.name !== 'rollbar'
+        return chunk.name !== 'rollbar' && chunk.name !== 'dynamic-editor' && chunk.name !== 'builder' && chunk.name !== 'builder-components' && chunk.name !== 'elements'
       },
       cacheGroups: {
         default: false,
@@ -39,8 +39,22 @@ const configs = generateWebpackConfig({
   ].filter(Boolean)
 })
 
+configs.module.rules[3].exclude = /dynamic_styles\.scss$/
+
 configs.module = merge({
   rules: [
+    {
+      test: /dynamic_styles\.scss$/,
+      use: ['css-loader', 'postcss-loader', 'sass-loader']
+    },
+    {
+      test: /@hotwired\/turbo\/dist/,
+      loader: 'string-replace-loader',
+      options: {
+        search: 'const PREFETCH_DELAY = 100;',
+        replace: 'const PREFETCH_DELAY = 0;'
+      }
+    },
     {
       test: /\.vue$/,
       use: [{

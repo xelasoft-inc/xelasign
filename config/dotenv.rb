@@ -6,12 +6,12 @@ if ENV['RAILS_ENV'] == 'production'
       workdir = ENV.fetch('WORKDIR', '.')
 
       if File.exist?(workdir) && File.stat(workdir).uid != 2000
-        puts 'Changing the owner of the xelasign directory...' unless Dir.empty?(workdir)
+        puts 'Changing the owner of the docuseal directory...' unless Dir.empty?(workdir)
 
         FileUtils.chown_R(2000, 2000, workdir)
       end
     rescue StandardError
-      puts 'Unable to change xelasign directory owner'
+      puts 'Unable to change docuseal directory owner'
     end
   end
 
@@ -33,7 +33,7 @@ if ENV['RAILS_ENV'] == 'production'
     require 'dotenv'
     require 'securerandom'
 
-    dotenv_path = "#{ENV.fetch('WORKDIR', '.')}/xelasign.env"
+    dotenv_path = "#{ENV.fetch('WORKDIR', '.')}/docuseal.env"
 
     unless File.exist?(dotenv_path)
       default_env = <<~TEXT
@@ -105,6 +105,6 @@ if ENV['REDIS_URL'].to_s.empty?
 
   redis_password = Digest::SHA1.hexdigest("redis#{ENV.fetch('SECRET_KEY_BASE', '')}")
 
-  ENV['REDIS_URL'] = "redis://default:#{redis_password}@0.0.0.0:6379/0"
+  ENV['REDIS_URL'] = "redis://default:#{redis_password}@127.0.0.1:16379/0"
   ENV['LOCAL_REDIS_URL'] = ENV.fetch('REDIS_URL', nil)
 end

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-theme="xelasign" lang="<%= I18n.locale %>">
+<html data-theme="docuseal" lang="<%= I18n.locale %>">
   <head>
     <%= render 'layouts/head_tags' %>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,9 +10,12 @@
     <% else %>
       <%= javascript_pack_tag 'form', defer: true %>
     <% end %>
-    <%= stylesheet_pack_tag 'form', media: 'all' %>
+    <%= stylesheet_pack_tag 'form', media: 'all', data: { turbo_track: 'dynamic' } %>
   </head>
   <body>
-    <%= yield %>
+    <%= render 'shared/operator_source' %>
+    <main>
+      <%= yield %>
+    </main>
   </body>
 </html>

@@ -1,9 +1,9 @@
 self.addEventListener('install', () => {
-  console.log('XelaSign App installed')
+  console.log('DocuSeal App installed')
 })
 
 self.addEventListener('activate', () => {
-  console.log('XelaSign App activated')
+  console.log('DocuSeal App activated')
 })
 
 self.addEventListener('fetch', (event) => {

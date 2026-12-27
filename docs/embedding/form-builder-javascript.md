@@ -29,13 +29,13 @@
       "user_email": {
         "type": "string",
         "required": true,
-        "description": "Email of the owner of the API signing key - admin user email."
+        "description": "Email of the DocuSeal account admin user who owns the API key used to sign the token."
       },
       "integration_email": {
         "type": "string",
         "required": false,
-        "description": "Email of the user to create a template for.",
-        "example": "signer@example.com"
+        "description": "Email of the user in your application for whom the form builder is embedded (for example, your SaaS user email). It can be any email address and does not need to belong to an existing DocuSeal user.",
+        "example": "customer@company.com"
       },
       "template_id": {
         "type": "number",
@@ -70,12 +70,6 @@
         "description": "Pass `false` to disable automatic PDF form fields extraction. PDF fields are automatically added by default."
       }
     }
-  },
-  "data-host": {
-    "type": "string",
-    "required": false,
-    "description": "DocuSeal host domain name. Only use this attribute if you are using the on-premises DocuSeal installation or docuseal.eu Cloud.",
-    "example": "yourdomain.com"
   },
   "data-roles": {
     "type": "string",
@@ -119,6 +113,7 @@
             "payment",
             "phone",
             "verification",
+            "kba",
             "strikethrough"
           ]
         },
@@ -152,10 +147,17 @@
           "required": false,
           "description": "Field height in pixels."
         },
-        "format": {
-          "type": "string",
+        "preferences": {
+          "type": "object",
           "required": false,
-          "description": "Field format. Depends on the field type."
+          "description": "Field display preferences.",
+          "properties": {
+            "format": {
+              "type": "string",
+              "required": false,
+              "description": "Field format. Depends on the field type."
+            }
+          }
         },
         "options": {
           "type": "array",
@@ -251,6 +253,7 @@
             "payment",
             "phone",
             "verification",
+            "kba",
             "strikethrough"
           ]
         },
@@ -284,10 +287,17 @@
           "required": false,
           "description": "Field height in pixels."
         },
-        "format": {
-          "type": "string",
+        "preferences": {
+          "type": "object",
           "required": false,
-          "description": "Field format. Depends on the field type."
+          "description": "Field display preferences.",
+          "properties": {
+            "format": {
+              "type": "string",
+              "required": false,
+              "description": "Field format. Depends on the field type."
+            }
+          }
         },
         "options": {
           "type": "array",
@@ -339,8 +349,15 @@
       "payment",
       "phone",
       "verification",
+      "kba",
       "strikethrough"
     ]
+  },
+  "data-date-formats": {
+    "type": "string",
+    "required": false,
+    "description": "Comma separated list of formats to be used for the date field. Formats may include date ('YYYY', 'MM', 'DD'), time ('HH', 'hh', 'mm', 'ss', 'A') and timezone ('z') parts. The first format in the list is used as the default.",
+    "example": "MM/DD/YYYY,YYYY-MM-DD HH:mm:ss z"
   },
   "data-draw-field-type": {
     "type": "string",
@@ -365,21 +382,21 @@
     "default": true,
     "description": "Set `false` to remove document title from the builder."
   },
-  "email-subject": {
+  "data-email-subject": {
     "type": "string",
     "required": false,
-    "description": "Email subject for the signature request. Required if `email-body` specified"
+    "description": "Email subject for the signature request. Required if `data-email-body` specified"
   },
-  "email-body": {
+  "data-email-body": {
     "type": "string",
     "required": false,
-    "description": "Email body for the signature request. Required if `email-subject` specified"
+    "description": "Email body for the signature request. Required if `data-email-subject` specified"
   },
   "data-with-send-button": {
     "type": "boolean",
     "required": false,
     "default": true,
-    "description": "Show the \"Recipients\" button."
+    "description": "Show the \"Send\" button."
   },
   "data-with-upload-button": {
     "type": "boolean",
@@ -403,19 +420,31 @@
     "type": "boolean",
     "required": false,
     "default": true,
-    "description": "Set `false` to now show the documents list on the left. Documents list is displayed by default."
+    "description": "Set `false` to not show the documents list on the left. Documents list is displayed by default."
+  },
+  "data-with-dynamic-documents": {
+    "type": "boolean",
+    "required": false,
+    "default": false,
+    "description": "Set `true` to allow converting DOCX files to editable dynamic documents."
   },
   "data-with-fields-list": {
     "type": "boolean",
     "required": false,
     "default": true,
-    "description": "Set `false` to now show the fields list on the right. Fields list is displayed by default."
+    "description": "Set `false` to not show the fields list on the right. Fields list is displayed by default."
   },
   "data-with-fields-detection": {
     "type": "boolean",
     "required": false,
     "default": false,
     "description": "Display a button to automatically detect and add fields to the document with AI."
+  },
+  "data-with-custom-fields-tab": {
+    "type": "boolean",
+    "required": false,
+    "default": false,
+    "description": "Set `true` to display a separate \"Custom\" fields tab in the fields list. Custom fields can be configured using the `data-fields` or `data-required-fields` attribute."
   },
   "data-with-field-placeholder": {
     "type": "boolean",
@@ -427,6 +456,12 @@
     "type": "boolean",
     "required": false,
     "description": "Set to `true` to enable Signature ID by default for newly added fields. If set to `false`, the Signature ID toggle will be displayed under field settings, with the Signature ID turned off by default."
+  },
+  "data-with-revisions": {
+    "type": "boolean",
+    "required": false,
+    "default": false,
+    "description": "Set `true` to save revisions and display a dropdown next to the Save button that provides access to the template revisions history."
   },
   "data-preview": {
     "type": "boolean",
@@ -462,7 +497,7 @@
     "type": "string",
     "required": false,
     "default": "en",
-    "description": "UI language, 'en', 'es', 'de', 'fr', 'pt', 'nl', 'he', 'ar' languages are available."
+    "description": "UI language, 'en', 'es', 'it', 'de', 'fr', 'pt', 'nl', 'he', 'ar' languages are available."
   },
   "data-background-color": {
     "type": "string",

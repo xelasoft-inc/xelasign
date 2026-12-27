@@ -12,6 +12,7 @@ module Api
 
     wrap_parameters false
 
+    before_action :include_source_offer
     before_action :authenticate_user!
     check_authorization
 
@@ -38,6 +39,15 @@ module Api
     end
 
     private
+
+    def include_source_offer
+      revision = ENV['XELASIGN_SOURCE_REVISION'].to_s
+      return unless revision.match?(/\A[0-9a-f]{40}\z/)
+
+      url = "https://github.com/xelasoft-inc/xelasign/tree/#{revision}"
+      source = %(<#{url}>; rel="describedby"; title="Corresponding Source")
+      response.set_header('Link', [response.get_header('Link').presence, source].compact.join(', '))
+    end
 
     def access_denied_error_message(error)
       return 'Not authorized' if request.headers['X-Auth-Token'].blank?
@@ -100,6 +110,10 @@ module Api
 
     def set_noindex_headers
       headers['X-Robots-Tag'] = 'noindex'
+    end
+
+    def set_security_headers
+      response.headers['X-Content-Type-Options'] = 'nosniff'
     end
 
     def set_cors_headers

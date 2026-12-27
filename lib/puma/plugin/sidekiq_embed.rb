@@ -1,16 +1,17 @@
 # frozen_string_literal: true
 
 require 'puma/plugin'
+require 'redis_client'
 
-# rubocop:disable Metrics
+# rubocop:disable-next Metrics
 Puma::Plugin.create do
   def config(cfg)
     return if cfg.instance_variable_get(:@options)[:workers] <= 0
 
-    cfg.on_worker_boot { start_sidekiq! }
+    cfg.before_worker_boot { start_sidekiq! }
 
-    cfg.on_worker_shutdown { @sidekiq&.stop }
-    cfg.on_refork { @sidekiq&.stop }
+    cfg.before_worker_shutdown { @sidekiq&.stop }
+    cfg.before_refork { @sidekiq&.stop }
   end
 
   def start(launcher)
@@ -37,7 +38,7 @@ Puma::Plugin.create do
       wait_for_redis!
 
       configs = Sidekiq.configure_embed do |config|
-        config.logger.level = Logger::INFO
+        config.logger.level = Rails.env.development? ? Logger::DEBUG : Logger::INFO
         sidekiq_config = YAML.load_file('config/sidekiq.yml')
         sidekiq_config['queues'] << 'fields' if ENV['DEMO'] == 'true'
         config.queues = sidekiq_config['queues']
@@ -68,8 +69,7 @@ Puma::Plugin.create do
 
       break
     rescue RedisClient::CannotConnectError
-      raise('Unable to connect to redis') if attempt > 10
+      raise('Unable to connect to redis') if attempt > 30
     end
   end
 end
-# rubocop:enable Metrics
