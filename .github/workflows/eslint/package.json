@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "dependencies": {
+    "@babel/core": "7.29.21",
+    "@babel/eslint-parser": "7.29.20",
+    "eslint": "8.57.1",
+    "eslint-config-standard": "17.1.0",
+    "eslint-plugin-import": "2.32.0",
+    "eslint-plugin-n": "16.6.2",
+    "eslint-plugin-promise": "6.6.0",
+    "eslint-plugin-vue": "9.33.0"
+  }
+}

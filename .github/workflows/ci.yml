@@ -1,120 +1,67 @@
 ---
 name: CI
-on: [push]
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+env:
+  BUNDLE_FROZEN: "true"
+  BUNDLER_VERSION: "4.0.26"
+  VIPS_BLOCK_UNTRUSTED: "1"
+  VIPS_MAX_COORD: "17000"
 
 jobs:
-  rubocop:
-    name: Rubocop
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  ruby-checks:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [RuboCop, Erblint, Brakeman]
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Ruby
-        uses: ruby/setup-ruby@v1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ruby-version: 4.0.10
-      - name: Cache gems
-        uses: actions/cache@v4
+          persist-credentials: false
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
-          path: vendor/bundle
-          key: ${{ runner.os }}-gem-${{ hashFiles('**/Gemfile.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-gem-
-      - name: Install gems
+          ruby-version: "4.0.10"
+          bundler: ${{ env.BUNDLER_VERSION }}
+          bundler-cache: true
+      - name: Run ${{ matrix.check }}
         run: |
-          gem install bundler
-          bundle config path vendor/bundle
-          bundle install --jobs 4 --retry 4
-      - name: Run RuboCop
-        run: bundle exec rubocop
-
-  erblint:
-    name: Erblint
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: 4.0.10
-      - name: Cache gems
-        uses: actions/cache@v4
-        with:
-          path: vendor/bundle
-          key: ${{ runner.os }}-gem-${{ hashFiles('**/Gemfile.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-gem-
-      - name: Install gems
-        run: |
-          gem install bundler
-          bundle config path vendor/bundle
-          bundle install --jobs 4 --retry 4
-      - name: Run Erblint
-        run: bundle exec erb_lint ./app
+          case "${{ matrix.check }}" in
+            RuboCop) bundle exec rubocop ;;
+            Erblint) bundle exec erb_lint ./app ;;
+            Brakeman) bundle exec brakeman -q --exit-on-warn ;;
+          esac
 
   eslint:
     name: ESLint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Node.js
-        uses: actions/setup-node@v1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: 20.19.0
-      - name: Cache directory path
-        id: yarn-cache-dir-path
-        run: echo "::set-output name=dir::$(yarn cache dir)"
-      - uses: actions/cache@v4
-        id: yarn-cache
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          path: ${{ steps.yarn-cache-dir-path.outputs.dir }}
-          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-yarn-
-      - name: Install dependencies
+          node-version: "22"
+          cache: yarn
+          cache-dependency-path: .github/workflows/eslint/yarn.lock
+      - name: Install isolated lint tools and check JavaScript
         run: |
-          yarn install
-      - name: Run eslint
-        run: |
-          ./node_modules/eslint/bin/eslint.js "app/javascript/**/*.js"
-
-  brakeman:
-    name: Brakeman
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: 4.0.10
-      - name: Cache gems
-        uses: actions/cache@v4
-        with:
-          path: vendor/bundle
-          key: ${{ runner.os }}-gem-${{ hashFiles('**/Gemfile.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-gem-
-      - name: Install gems
-        run: |
-          gem install bundler
-          bundle config path vendor/bundle
-          bundle install --jobs 4 --retry 4
-          yarn install
-          sudo apt-get update
-          sudo apt-get install libvips libleptonica6
-      - name: Run Brakeman
-        run: bundle exec brakeman -q --exit-on-warn
+          yarn --cwd .github/workflows/eslint install --frozen-lockfile --ignore-scripts --non-interactive --modules-folder "$PWD/node_modules"
+          # Parse without loading the application-only Shakapacker preset.
+          ./node_modules/.bin/eslint --parser-options '{"requireConfigFile":false,"babelOptions":{"babelrc":false,"configFile":false}}' "app/javascript/**/*.js"
 
   rspec:
     name: RSpec
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     container:
-      image: ruby:4.0.10-alpine
-
+      image: ruby:4.0.10-alpine@sha256:2683bb75460193a2a7c3bb63189929587a224bcdeeb01247361350a588969208
     services:
       postgres:
         image: postgres:18
@@ -130,32 +77,30 @@ jobs:
 
     steps:
       - name: Install packages
-        run: apk add --no-cache build-base git libpq-dev yaml-dev nodejs yarn tar zstd gzip wget unzip vips leptonica chromium
-      - uses: actions/checkout@v4
-      - name: Cache node_modules
-        uses: actions/cache@v4
+        run: apk add --no-cache build-base git libpq-dev yaml-dev nodejs yarn tar gzip wget unzip vips leptonica onnxruntime chromium
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          path: node_modules
-          key: ${{ runner.os }}-musl-node-${{ hashFiles('**/yarn.lock') }}
-      - name: Cache gems
-        uses: actions/cache@v4
-        with:
-          path: vendor/bundle
-          key: ${{ runner.os }}-musl-gem-${{ hashFiles('**/Gemfile.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-musl-gem-
-      - name: Install dependencies
-        env:
-          RAILS_ENV: test
+          persist-credentials: false
+      - name: Install locked dependencies
         run: |
-          gem install bundler
-          bundle config path vendor/bundle
-          bundle install --jobs 4 --retry 4
-          yarn install
-          wget -O pdfium-linux.zip "https://github.com/docusealco/pdfium-binaries/releases/latest/download/pdfium-musl-$(uname -m).zip"
-          unzip -q pdfium-linux.zip -d /tmp/pdfium-linux
-          cp /tmp/pdfium-linux/lib/libpdfium.so /usr/lib/libpdfium.so
-          rm -rf pdfium-linux.zip /tmp/pdfium-linux
+          wget -q -O bundler.gem "https://rubygems.org/gems/bundler-${BUNDLER_VERSION}.gem"
+          echo 'c003439311340ad9156e8a597fd72b477fb4684d102f2f1d9ee68ce4ea39c038  bundler.gem' | sha256sum -c -
+          gem install --local --no-document bundler.gem
+          ruby -rbundler -e 'abort unless Bundler::VERSION == ENV.fetch("BUNDLER_VERSION")'
+          bundle install --jobs 4 --retry 3
+          ln -sf /usr/lib/libonnxruntime.so.1 "$(bundle show onnxruntime)"/vendor/*.so
+          sh .github/workflows/prepare-htmlflow.sh
+          yarn install --frozen-lockfile --non-interactive --network-timeout 120000
+      - name: Install the deployment PDFium build
+        run: |
+          case "$(uname -m)" in
+            x86_64) digest=bbca8a648dbd1ba81f9c6c223f21dc394cf1ad381c6c17d60c6dcc4a7d3a2ae0 ;;
+            aarch64) digest=73b72ed79b9bfdd494dee7e863482c24971a8d4b11f6cd1289aa170d31304a1f ;;
+            *) exit 1 ;;
+          esac
+          wget -q -O pdfium-linux.zip "https://github.com/docusealco/pdfium-binaries/releases/download/20260920/pdfium-musl-$(uname -m).zip"
+          echo "$digest  pdfium-linux.zip" | sha256sum -c -
+          unzip -qj pdfium-linux.zip lib/libpdfium.so -d /usr/lib
       - name: Run
         env:
           RAILS_ENV: test

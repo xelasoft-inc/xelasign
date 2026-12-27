@@ -1,49 +1,50 @@
-name: Build Docker Images
+---
+name: Deployment image check
+on: [push, pull_request]
 
-on:
-  push:
-    tags:
-      - "*.*.*"
+permissions:
+  contents: read
 
 jobs:
   build:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
-
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v3
-      with:
-        submodules: recursive
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build the production image locally
+        run: docker build -t xelasign:ci .
+      - name: Check runtime libraries and image processing without starting Rails
+        run: |
+          docker run --rm -i --user 2000:2000 --network none --read-only --entrypoint /app/bin/bundle xelasign:ci exec ruby - <<'RUBY'
+          require 'rails'
+          require 'vips'
+          require 'pg'
+          require 'onnxruntime'
+          require 'ffi'
+          require '/app/lib/pdfium'
+          require 'hexapdf'
+          require 'json'
 
-    - name: Docker meta
-      id: meta
-      uses: docker/metadata-action@v4
-      with:
-        images: docuseal/docuseal
-        tags: type=semver,pattern={{version}}
-
-    - name: Set up QEMU
-      uses: docker/setup-qemu-action@v3
-
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
-
-    - name: Create .version file
-      env:
-        REF_NAME: ${{ github.ref_name }}
-      run: echo "$REF_NAME" > .version
-
-    - name: Login to Docker Hub
-      uses: docker/login-action@v3
-      with:
-        username: ${{ secrets.DOCKERHUB_USERNAME }}
-        password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-    - name: Build and push Docker image
-      uses: docker/build-push-action@v6
-      with:
-        context: .
-        push: true
-        platforms: linux/amd64,linux/arm64
-        tags: ${{ steps.meta.outputs.tags }}
+          abort unless Bundler::VERSION == '4.0.26'
+          abort unless ENV['VIPS_BLOCK_UNTRUSTED'] == '1' && ENV['VIPS_MAX_COORD'] == '17000'
+          abort unless File.size?('/app/tmp/model.onnx') && OnnxRuntime.lib_version
+          version = File.read('/app/public/version').strip
+          abort if version.empty? || version != File.read('/app/.version').strip
+          abort if JSON.parse(File.read('/app/public/packs/manifest.json')).empty?
+          pdf = HexaPDF::Document.new
+          pdf.pages.add
+          Pdfium::Document.open_bytes(pdf.write_to_string) { |document| abort unless document.page_count == 1 }
+          image = Vips::Image.black(4, 3)
+          %w[.png .jpg].each do |format|
+            decoded = Vips::Image.new_from_buffer(image.write_to_buffer(format), '')
+            abort unless [decoded.width, decoded.height] == [4, 3]
+          end
+          begin
+            Vips::Image.svgload_buffer('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>')
+            abort 'Untrusted SVG loader is enabled'
+          rescue Vips::Error => e
+            raise unless e.message.include?('operation is blocked')
+          end
+          RUBY

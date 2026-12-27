@@ -6,6 +6,7 @@
 /doc
 /.git
 /.github
+!/.github/workflows/prepare-htmlflow.sh
 /.bundle
 /.yardoc
 
@@ -30,3 +31,14 @@
 .DS_Store
 .env
 **/*.onnx
+**/.env*
+**/*.env
+**/*.key
+**/*.p12
+**/*.pfx
+/config/credentials
+/config/credentials.yml.enc
+/public/assets
+/vendor/bundle
+/vendor/cache
+/db/*.sqlite3-*
