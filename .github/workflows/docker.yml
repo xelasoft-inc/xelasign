@@ -48,3 +48,5 @@ jobs:
             raise unless e.message.include?('operation is blocked')
           end
           RUBY
+      - name: Migrate PostgreSQL and prepare an unsent request on the built image
+        run: sh .github/workflows/check-image.sh xelasign:ci

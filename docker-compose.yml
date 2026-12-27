@@ -3,12 +3,14 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    image: docuseal/docuseal:latest
+    build: .
+    image: xelasign:${XELASIGN_SOURCE_REVISION:?Set the published commit SHA}
     ports:
-      - 3000:3000
+      - 127.0.0.1:3000:3000
     volumes:
       - ./docuseal:/data/docuseal
     environment:
+      - XELASIGN_SOURCE_REVISION=${XELASIGN_SOURCE_REVISION}
       - FORCE_SSL=${HOST}
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/docuseal
 

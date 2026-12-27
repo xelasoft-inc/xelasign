@@ -58,6 +58,8 @@ module Api
                                       account_id: ENV.fetch('XELASIGN_PREPARE_ACCOUNT_ID', nil))
       return head :unauthorized unless @operator&.active_for_authentication? && !@operator.account.archived_at?
 
+      return head :forbidden if @operator.account.users.active.where.not(id: @operator.id).exists?
+
       ability = Ability.new(@operator)
       head :forbidden unless ability.can?(:create, Template) && ability.can?(:create, Submission)
     end

@@ -1,3 +1,7 @@
+# XelaSign
+
+**Modified by Xelasoft on December 27, 2026 UTC.** This fork of DocuSeal 3.4.4 adds private document preparation, Railway compatibility, dependency updates and a source link. It retains the [AGPLv3 licence](LICENSE) and [additional attribution terms](LICENSE_ADDITIONAL_TERMS). The DocuSeal feature list below describes upstream editions.
+
 <h1 align="center" style="border-bottom: none">
   <div>
     <a href="https://www.docuseal.com">
@@ -61,33 +65,22 @@ DocuSeal is an open source platform that provides secure and efficient digital d
 - Embedded document form builder ([React](https://github.com/docusealco/docuseal-react), [Vue](https://github.com/docusealco/docuseal-vue), [Angular](https://github.com/docusealco/docuseal-angular) or [JavaScript](https://www.docuseal.com/docs/embedded))
 - [Learn more](https://www.docuseal.com/pricing)
 
-## Deploy
+## Build XelaSign
 
-|Heroku|Railway|
-|:--:|:---:|
-| [<img alt="Deploy on Heroku" src="https://www.herokucdn.com/deploy/button.svg" height="40">](https://heroku.com/deploy?template=https://github.com/docusealco/docuseal-heroku) | [<img alt="Deploy on Railway" src="https://railway.app/button.svg" height="40">](https://railway.com/deploy/IGoDnc?referralCode=ruU7JR)|
-|**DigitalOcean**|**Render**|
-| [<img alt="Deploy on DigitalOcean" src="https://www.deploytodo.com/do-btn-blue.svg" height="40">](https://cloud.digitalocean.com/apps/new?repo=https://github.com/docusealco/docuseal-digitalocean/tree/master&refcode=421d50f53990) | [<img alt="Deploy to Render" src="https://render.com/images/deploy-to-render-button.svg" height="40">](https://render.com/deploy?repo=https://github.com/docusealco/docuseal-render)
-
-#### Docker
+Use a clean checkout of the published release commit. Docker builds the server and assets, verifies downloaded files and prepares the local HTMLFlow dependency. To install JavaScript dependencies outside Docker on Linux, run `sh .github/workflows/prepare-htmlflow.sh` once before `yarn install --frozen-lockfile`.
 
 ```sh
-docker run --name docuseal -p 3000:3000 -v.:/data docuseal/docuseal
+export XELASIGN_SOURCE_REVISION="$(git rev-parse HEAD)"
+docker build -t "xelasign:$XELASIGN_SOURCE_REVISION" .
 ```
 
-By default DocuSeal docker container uses an SQLite database to store data and configurations. Alternatively, it is possible to use PostgreSQL or MySQL databases by specifying the `DATABASE_URL` env variable.
+The Compose example is for an empty, private test installation. Supply a test hostname in `HOST`. Run `docker compose up --build` with the same exported revision. Keep the PostgreSQL volume and `/data/docuseal` together. For an upgrade, freeze writers and back up the database, files, settings and job state before migrating. Set `RUN_MIGRATIONS=false` on every process, run `bundle exec rails db:migrate` once from the application directory and verify the result before reopening traffic. Restore the matched backup and previous image on failure. Verify public access to the corresponding source and both licence files at the displayed revision before launch.
 
-#### Docker Compose
+### Private preparation
 
-Download docker-compose.yml into your private server:
-```sh
-curl https://raw.githubusercontent.com/docusealco/docuseal/master/docker-compose.yml > docker-compose.yml
-```
+Preparation is disabled by default. Use PostgreSQL, an HTTPS origin, a dedicated single-user account without webhooks, private disk storage and the image's VIPS restrictions. Pin the user and account with `XELASIGN_PREPARE_USER_ID` and `XELASIGN_PREPARE_ACCOUNT_ID`. Set `XELASIGN_PREPARE_ORIGIN` to the canonical HTTPS origin without a trailing slash. Store only the SHA-256 hex digest of a random 64-character lowercase hexadecimal bearer token in `XELASIGN_PREPARE_SHA256`. Keep the token in the authorized client's private configuration. Set `XELASIGN_PREPARE_ENABLED=true` after verifying isolation. Optional `XELASIGN_PREPARE_TEMPLATE_IDS` is a comma-separated list of approved private template IDs.
 
-Run the app under a custom domain over https using docker compose (make sure your DNS points to the server to automatically issue ssl certs with Caddy):
-```sh
-sudo HOST=your-domain-name.com docker compose up
-```
+Use `POST /api/preparations` for an unsigned request with a stable UUID, `GET /api/preparations/:id` for status and `GET /api/preparations/:id/evidence` after completion. Treat returned URLs as private bearer credentials. Disabling preparation stops API access. Previously issued links must be revoked separately by archiving the submission. See [request tests](spec/requests/preparations_spec.rb) for a synthetic request.
 
 ## For Businesses
 ### Integrate seamless document signing into your web or mobile apps with DocuSeal

@@ -40,6 +40,8 @@ module Api
     end
 
     def update
+      return head :forbidden if @template.karrel_prepared? && template_params.key?(:shared_link)
+
       if (folder_name = params[:folder_name] || params.dig(:template, :folder_name))
         @template.folder = TemplateFolders.find_or_create_by_name(current_user, folder_name)
       end

@@ -44,6 +44,7 @@ class StartFormSelfController < ApplicationController
 
   def authorize_start!
     authorize!(:read, @template)
+    return head :forbidden if @template.karrel_prepared?
 
     redirect_to template_path(@template) if @template.archived_at?
   end

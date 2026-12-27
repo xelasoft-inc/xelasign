@@ -9,10 +9,12 @@ class CreateSigningPreparations < ActiveRecord::Migration[8.1]
       t.string :request_id, null: false
       t.string :payload_digest, null: false
       t.bigint :submission_id, null: false
+      t.bigint :template_id, null: false
       t.timestamps
 
       t.index %i[account_id request_id], unique: true
       t.index :submission_id, unique: true
+      t.index :template_id, unique: true
     end
   end
 end

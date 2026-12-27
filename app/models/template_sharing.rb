@@ -25,4 +25,6 @@ class TemplateSharing < ApplicationRecord
 
   belongs_to :template
   belongs_to :account, optional: true
+
+  validate { errors.add(:template, :invalid) if template&.karrel_prepared? }
 end

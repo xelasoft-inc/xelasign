@@ -44,7 +44,7 @@ module SigningPreparations
                          preferences: submission.preferences.merge('karrel_prepared' => true),
                          expire_at: 7.days.from_now)
       SigningPreparation.create!(user: @user, account: @user.account, request_id: @input.request_id,
-                                 payload_digest: @input.digest, submission:)
+                                 payload_digest: @input.digest, template:, submission:)
     end
   end
 end

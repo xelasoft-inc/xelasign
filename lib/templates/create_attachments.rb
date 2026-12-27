@@ -76,8 +76,9 @@ module Templates
     def create_document(template, file, document_data, metadata, annotations = nil)
       sha256 = Base64.urlsafe_encode64(Digest::SHA256.digest(document_data))
 
-      blob = ActiveStorage::Blob.create_and_upload!(
-        io: StringIO.new(document_data),
+      io = StringIO.new(document_data)
+      blob = ActiveStorage::Blob.create_after_unfurling!(
+        io:,
         filename: file.original_filename.tr('/', '-'),
         metadata: {
           **metadata,
@@ -89,6 +90,7 @@ module Templates
       )
 
       yield blob if block_given?
+      blob.upload_without_unfurling(io)
       template.documents.create!(blob:)
     end
 

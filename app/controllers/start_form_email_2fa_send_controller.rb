@@ -38,6 +38,7 @@ class StartFormEmail2faSendController < ApplicationController
 
   def load_template
     @template = Template.find_by!(slug: params[:slug])
+    head :forbidden if @template.karrel_prepared?
   end
 
   def authorize_start!

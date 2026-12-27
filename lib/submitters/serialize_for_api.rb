@@ -49,7 +49,7 @@ module Submitters
 
       additional_attrs['role'] =
         (submitter.submission.template_submitters ||
-         submitter.submission.template.submitters).find { |e| e['uuid'] == submitter.uuid }['name']
+         submitter.submission.template&.submitters).to_a.find { |e| e['uuid'] == submitter.uuid }&.dig('name')
 
       if with_urls
         additional_attrs['embed_src'] =

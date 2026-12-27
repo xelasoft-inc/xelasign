@@ -48,6 +48,15 @@ class Template < ApplicationRecord
   has_one :search_entry, as: :record, inverse_of: :record, dependent: :destroy if SearchEntry.table_exists?
 
   before_validation :maybe_set_default_folder, on: :create
+  validate :keep_preparation_private, on: :update, if: :shared_link?
+
+  def karrel_prepared?
+    persisted? && SigningPreparation.exists?(template_id: id)
+  end
+
+  def keep_preparation_private
+    errors.add(:shared_link, :invalid) if will_save_change_to_shared_link? && karrel_prepared?
+  end
 
   attribute :preferences, :string, default: -> { {} }
   attribute :fields, :string, default: -> { [] }

@@ -357,10 +357,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_220000) do
     t.string "request_id", null: false
     t.string "payload_digest", null: false
     t.bigint "submission_id", null: false
+    t.bigint "template_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["account_id", "request_id"], name: "index_signing_preparations_on_account_id_and_request_id", unique: true
     t.index ["submission_id"], name: "index_signing_preparations_on_submission_id", unique: true
+    t.index ["template_id"], name: "index_signing_preparations_on_template_id", unique: true
   end
 
   create_table "submission_events", force: :cascade do |t|

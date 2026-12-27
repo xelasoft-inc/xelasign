@@ -146,6 +146,7 @@ class StartFormController < ApplicationController
 
   def load_template
     @template = Template.find_by!(slug: params[:slug] || params[:start_form_slug])
+    head :forbidden if @template.karrel_prepared?
   end
 
   def maybe_render_not_found_for_search_bot

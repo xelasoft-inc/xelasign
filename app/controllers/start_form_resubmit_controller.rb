@@ -62,6 +62,7 @@ class StartFormResubmitController < ApplicationController
 
   def load_template
     @template = @resubmit_submitter.template
+    head :forbidden if @template.karrel_prepared?
   end
 
   def authorize_start!

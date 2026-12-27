@@ -9,6 +9,7 @@ class TemplatesShareLinkController < ApplicationController
 
   def create
     authorize!(:update, @template)
+    return head :forbidden if @template.karrel_prepared?
 
     @template.update!(template_params)
 
