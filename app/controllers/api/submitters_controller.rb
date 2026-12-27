@@ -37,6 +37,8 @@ module Api
     end
 
     def update
+      return head :forbidden if @submitter.submission.karrel_prepared?
+
       submission = @submitter.submission
       role = submission.template_submitters.find { |e| e['uuid'] == @submitter.uuid }['name']
 

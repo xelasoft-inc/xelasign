@@ -4,8 +4,10 @@ class SubmissionsResendEmailController < ApplicationController
   load_and_authorize_resource :submission
 
   before_action do
-    authorize!(:manage, :resend_all)
     authorize!(:update, @submission)
+    next head :forbidden if @submission.karrel_prepared?
+
+    authorize!(:manage, :resend_all)
   end
 
   def create

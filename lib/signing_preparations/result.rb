@@ -35,6 +35,9 @@ module SigningPreparations
     def evidence
       raise Conflict unless status == 'completed' && @signers.all?(&:completed_at?)
 
+      completed_ids = @submission.submission_events.where(event_type: 'complete_form').pluck(:submitter_id)
+      raise Conflict unless completed_ids.sort == @signers.map(&:id).sort
+
       last = @signers.max_by(&:completed_at)
       audit = @submission.audit_trail_attachment
       files = last.documents_attachments.includes(:blob).to_a

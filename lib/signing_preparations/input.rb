@@ -4,6 +4,14 @@ module SigningPreparations
   class Input
     attr_reader :request_id, :name, :signers, :template_id, :fields, :pdf, :digest
 
+    def self.validate_area!(field)
+      raise Invalid unless field.is_a?(Hash)
+
+      x, y, w, h = field.values_at('x', 'y', 'w', 'h')
+      raise Invalid unless [x, y, w, h].all? { |n| n.is_a?(Numeric) && n.between?(0, 1) }
+      raise Invalid unless w.positive? && h.positive? && x + w <= 1 && y + h <= 1
+    end
+
     def initialize(data)
       keys = data.key?('template_id') ? %w[template_id] : %w[fields pdf_base64]
       exact_keys!(data, %w[name request_id signers] + keys)
@@ -67,9 +75,7 @@ module SigningPreparations
         raise Invalid unless roles.include?(field['role'])
         raise Invalid unless field['page'].is_a?(Integer) && field['page'].between?(1, MAX_PAGES)
 
-        x, y, w, h = field.values_at('x', 'y', 'w', 'h')
-        raise Invalid unless [x, y, w, h].all? { |n| n.is_a?(Numeric) && n.between?(0, 1) }
-        raise Invalid unless w.positive? && h.positive? && x + w <= 1 && y + h <= 1
+        self.class.validate_area!(field)
       end
       raise Invalid unless (roles - fields.pluck('role')).empty?
     end

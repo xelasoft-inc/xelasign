@@ -39,7 +39,8 @@ module Templates
       [documents, dynamic_documents]
     end
 
-    def handle_pdf_or_image(template, file, document_data = nil, params = {}, extract_fields: false, metadata: {})
+    def handle_pdf_or_image(template, file, document_data = nil, params = {}, extract_fields: false, metadata: {},
+                            &track)
       document_data ||= file.read
 
       unless file.content_type == PDF_CONTENT_TYPE
@@ -55,9 +56,9 @@ module Templates
       annotations =
         document_data.size < ANNOTATIONS_SIZE_LIMIT ? Templates::BuildPdfiumAnnotations.call(doc) : []
 
-      document = create_document(template, file, document_data, metadata, annotations)
+      document = create_document(template, file, document_data, metadata, annotations, &track)
 
-      Templates::ProcessDocument.call(document, document_data, extract_fields:, doc:)
+      Templates::ProcessDocument.call(document, document_data, extract_fields:, doc:, &track)
     rescue Pdfium::PasswordError
       raise PdfEncrypted
     ensure
@@ -87,6 +88,7 @@ module Templates
         content_type: file.content_type
       )
 
+      yield blob if block_given?
       template.documents.create!(blob:)
     end
 

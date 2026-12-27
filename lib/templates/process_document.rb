@@ -19,13 +19,13 @@ module Templates
 
     module_function
 
-    def call(attachment, data, extract_fields: false, max_pages: MAX_NUMBER_OF_PAGES_PROCESSED, doc: nil)
+    def call(attachment, data, extract_fields: false, max_pages: MAX_NUMBER_OF_PAGES_PROCESSED, doc: nil, &track)
       if attachment.content_type == PDF_CONTENT_TYPE
         if extract_fields && data.size < MAX_FLATTEN_FILE_SIZE
           fields = Templates::FindPdfiumAcroFields.call(attachment, doc, data)
         end
 
-        generate_pdf_preview_images(attachment, data, max_pages:, doc:)
+        generate_pdf_preview_images(attachment, data, max_pages:, doc:, &track)
 
         attachment.metadata['pdf']['fields'] = fields if fields
       elsif attachment.image?
@@ -68,7 +68,7 @@ module Templates
       )
     end
 
-    def generate_pdf_preview_images(attachment, data, doc:, max_pages: MAX_NUMBER_OF_PAGES_PROCESSED)
+    def generate_pdf_preview_images(attachment, data, doc:, max_pages: MAX_NUMBER_OF_PAGES_PROCESSED, &track)
       ActiveStorage::Attachment.where(name: ATTACHMENT_NAME, record: attachment).destroy_all
 
       number_of_pages = doc.page_count
@@ -82,13 +82,14 @@ module Templates
 
       max_pages_to_process = data.size < GENERATE_PREVIEW_SIZE_LIMIT ? max_pages : 1
 
-      generate_document_preview_images(attachment, 0..[number_of_pages - 1, max_pages_to_process].min, doc:)
+      generate_document_preview_images(attachment, 0..[number_of_pages - 1, max_pages_to_process].min, doc:, &track)
     end
 
-    def generate_document_preview_images(attachment, range, doc:, concurrency: CONCURRENCY)
+    def generate_document_preview_images(attachment, range, doc:, concurrency: CONCURRENCY, &track)
       flatten_pages = doc.form?
 
-      pool = Concurrent::FixedThreadPool.new(concurrency)
+      # Rollback hooks must be registered on the transaction's thread before returning.
+      pool = track ? Concurrent::ImmediateExecutor.new : Concurrent::FixedThreadPool.new(concurrency)
 
       blobs =
         range.each_slice(concurrency).flat_map do |page_numbers|
@@ -103,7 +104,9 @@ module Templates
 
               image = Vips::Image.new_from_memory_copy(bytes, width, height, 4, :uchar)
 
-              Concurrent::Promise.execute(executor: pool) { build_and_upload_blob(image, page_number) }
+              Concurrent::Promise.execute(executor: pool) do
+                build_and_upload_blob(image, page_number, &track)
+              end
             ensure
               doc_page&.close
             end
@@ -123,7 +126,7 @@ module Templates
         end
       end
     ensure
-      pool&.kill
+      pool&.kill unless track
     end
 
     def hide_placeholder_widgets(page, hide_empty: true)
@@ -165,6 +168,7 @@ module Templates
         metadata: { analyzed: true, identified: true, width: image.width, height: image.height }
       )
 
+      yield blob if block_given?
       blob.upload(StringIO.new(data))
 
       blob

@@ -4,6 +4,8 @@ class SubmittersSendEmailController < ApplicationController
   load_and_authorize_resource :submitter
 
   def create
+    return head :forbidden if @submitter.submission.karrel_prepared?
+
     authorize!(:update, @submitter)
 
     if Docuseal.multitenant? && SubmissionEvent.exists?(submitter: @submitter,
