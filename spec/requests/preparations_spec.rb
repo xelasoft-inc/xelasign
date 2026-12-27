@@ -61,4 +61,49 @@ describe 'Private document preparation' do
     post endpoint, params: input.merge(name: 'Other'), headers:, as: :json
     expect(response).to have_http_status(:conflict)
   end
+
+  context 'with a private preparation' do
+    let(:api_headers) { { 'X-Auth-Token' => user.access_token.token } }
+    let(:submission) { SigningPreparation.find_by!(request_id: input[:request_id]).submission }
+    let(:url) { "/api/submissions/#{submission.id}" }
+
+    before { post endpoint, params: input, headers:, as: :json }
+
+    it 'keeps expired links expired when an API user clears or extends the deadline' do
+      expiry = submission.expire_at
+      travel_to(expiry + 1.minute) do
+        [nil, 1.day.from_now.iso8601].each do |value|
+          put url, params: { submission: { expire_at: value } }, headers: api_headers, as: :json
+          expect(response).to have_http_status(:forbidden)
+          expect(submission.reload.expire_at).to eq(expiry)
+        end
+        expect(submission).to be_expired
+        post endpoint, params: input, headers:, as: :json
+        expect(response).to have_http_status(:conflict)
+      end
+    end
+
+    it 'allows revocation and refuses both API archive aliases and dashboard restore' do
+      put url, params: { archived: true }, headers: api_headers, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(submission.reload.archived_at).to be_present
+      [{ archived: false }, { archived_at: 'false' }].each do |attrs|
+        put url, params: attrs, headers: api_headers, as: :json
+        expect(response).to have_http_status(:forbidden)
+      end
+      sign_in user
+      post submission_unarchive_index_path(submission)
+      expect(response).to have_http_status(:forbidden)
+      expect(submission.reload.archived_at).to be_present
+    end
+
+    it 'preserves revocation when the template is restored' do
+      template = submission.template
+      template.update!(archived_at: Time.current)
+      template.update!(archived_at: nil)
+      expect(submission.reload.archived_at).to be_present
+      expect(submission.update(archived_at: nil)).to be(false)
+      expect(submission.reload.update(expire_at: nil)).to be(false)
+    end
+  end
 end

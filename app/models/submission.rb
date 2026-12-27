@@ -121,6 +121,8 @@ class Submission < ApplicationRecord
     preserved: 'preserved'
   }, scope: false, prefix: true
 
+  validate :preserve_prepared_link_lifetime, on: :update
+
   def karrel_prepared?
     preferences['karrel_prepared'] == true
   end
@@ -190,5 +192,15 @@ class Submission < ApplicationRecord
     return if combined_document.blank?
 
     ActiveStorage::Blob.proxy_url(combined_document.blob, expires_at:)
+  end
+
+  private
+
+  def preserve_prepared_link_lifetime
+    return unless will_save_change_to_expire_at? || will_save_change_to_archived_at?
+    return unless preferences_in_database&.dig('karrel_prepared')
+
+    errors.add(:expire_at, :invalid) if will_save_change_to_expire_at?
+    errors.add(:archived_at, :invalid) if will_save_change_to_archived_at? && !archived_at?
   end
 end

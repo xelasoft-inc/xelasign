@@ -5,6 +5,7 @@ class SubmissionsUnarchiveController < ApplicationController
 
   def create
     authorize!(:destroy, @submission)
+    return head :forbidden if @submission.karrel_prepared?
 
     @submission.update!(archived_at: nil)
 

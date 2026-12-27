@@ -49,6 +49,17 @@ class Template < ApplicationRecord
 
   before_validation :maybe_set_default_folder, on: :create
   validate :keep_preparation_private, on: :update, if: :shared_link?
+  after_update :revoke_prepared_links, if: -> { saved_change_to_archived_at? && archived_at? }
+
+  # Restoring the template must never reactivate previously issued signing links.
+  def revoke_prepared_links
+    record = SigningPreparation.find_by(template_id: id)
+    return unless record
+
+    submissions.where(id: record.submission_id, archived_at: nil).find_each do |submission|
+      submission.update!(archived_at:)
+    end
+  end
 
   def karrel_prepared?
     persisted? && SigningPreparation.exists?(template_id: id)

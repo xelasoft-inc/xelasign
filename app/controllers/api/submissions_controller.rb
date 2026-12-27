@@ -105,7 +105,13 @@ module Api
     end
 
     def update
-      @submission = assign_submission_attrs(@submission, submission_params)
+      attrs = submission_params
+      if @submission.karrel_prepared? &&
+         (attrs.key?(:expire_at) || attrs.values_at(:archived, :archived_at).intersect?([false, 'false']))
+        return head :forbidden
+      end
+
+      @submission = assign_submission_attrs(@submission, attrs)
 
       @submission.save!
 
